@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Language Detector</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            color: #333;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .header h1 {
+            color: white;
+            font-size: 2.5rem;
+            font-weight: 300;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 1.1rem;
+        }
+
+        .main-container {
+            flex: 1;
+            display: flex;
+            padding: 2rem;
+            gap: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .video-section {
+            flex: 2;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .info-section {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .video-container {
+            position: relative;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            margin-bottom: 1rem;
+        }
+
+        #videoFeed {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .camera-status {
+            background: #4CAF50;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 25px;
+            display: inline-block;
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+        }
+
+        .camera-status.disconnected {
+            background: #f44336;
+        }
+
+        .current-gesture {
+            background: linear-gradient(45deg, #FF6B6B, #4ECDC4);
+            color: white;
+            padding: 1.5rem;
+            border-radius: 15px;
+            margin-bottom: 2rem;
+            text-align: center;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .current-gesture h3 {
+            font-size: 1.2rem;
+            margin-bottom: 0.5rem;
+            opacity: 0.9;
+        }
+
+        .gesture-text {
+            font-size: 2rem;
+            font-weight: bold;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .gesture-history {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .gesture-history h3 {
+            color: #333;
+            margin-bottom: 1rem;
+            font-size: 1.3rem;
+        }
+
+        .history-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            background: white;
+            padding: 0.8rem;
+            margin-bottom: 0.5rem;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s ease;
+        }
+
+        .history-item:hover {
+            transform: translateX(5px);
+        }
+
+        .instructions {
+            background: #e8f4fd;
+            border-radius: 15px;
+            padding: 1.5rem;
+            border-left: 4px solid #2196F3;
+        }
+
+        .instructions h3 {
+            color: #1976D2;
+            margin-bottom: 1rem;
+            font-size: 1.3rem;
+        }
+
+        .instructions ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .instructions li {
+            padding: 0.5rem 0;
+            color: #555;
+            border-bottom: 1px solid rgba(33, 150, 243, 0.1);
+        }
+
+        .instructions li:last-child {
+            border-bottom: none;
+        }
+
+        .gesture-mapping {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .gesture-icon {
+            width: 30px;
+            height: 30px;
+            background: #2196F3;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        @media (max-width: 768px) {
+            .main-container {
+                flex-direction: column;
+                padding: 1rem;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .video-section, .info-section {
+                padding: 1.5rem;
+            }
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🤟 Sign Language Detector</h1>
+        <p>Real-time hand gesture recognition for sign language interpretation</p>
+    </div>
+
+    <div class="main-container">
+        <div class="video-section">
+            <div class="camera-status" id="cameraStatus">
+                <span class="loading"></span> Connecting to camera...
+            </div>
+            
+            <div class="video-container">
+                <img id="videoFeed" src="{{ url_for('video_feed') }}" alt="Video Feed">
+            </div>
+            
+            <p style="color: #666; font-size: 0.9rem; text-align: center;">
+                📷 Make sure your hands are visible and well-lit for better detection
+            </p>
+        </div>
+
+        <div class="info-section">
+            <div class="current-gesture">
+                <h3>Current Gesture</h3>
+                <div class="gesture-text" id="currentGesture">Loading...</div>
+            </div>
+
+            <div class="gesture-history">
+                <h3>📝 Recent Gestures</h3>
+                <div class="history-list" id="gestureHistory">
+                    <div style="text-align: center; color: #999; padding: 2rem;">
+                        No gestures detected yet
+                    </div>
+                </div>
+            </div>
+
+            <div class="instructions">
+                <h3>🎯 Supported Gestures</h3>
+                <ul>
+                    <li>
+                        <div class="gesture-mapping">
+                            <div class="gesture-icon">👍</div>
+                            <span><strong>Thumbs Up:</strong> "Good"</span>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="gesture-mapping">
+                            <div class="gesture-icon">✌️</div>
+                            <span><strong>Peace Sign:</strong> "Peace"</span>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="gesture-mapping">
+                            <div class="gesture-icon">✋</div>
+                            <span><strong>Open Hand:</strong> "Hello"</span>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="gesture-mapping">
+                            <div class="gesture-icon">✊</div>
+                            <span><strong>Fist:</strong> "Stop"</span>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="gesture-mapping">
+                            <div class="gesture-icon">👉</div>
+                            <span><strong>Pointing:</strong> "You"</span>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="gesture-mapping">
+                            <div class="gesture-icon">👌</div>
+                            <span><strong>OK Sign:</strong> "OK"</span>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let gestureHistory = [];
+
+        // Check camera connection
+        document.getElementById('videoFeed').onload = function() {
+            document.getElementById('cameraStatus').innerHTML = '🟢 Camera Connected';
+            document.getElementById('cameraStatus').classList.remove('disconnected');
+        };
+
+        document.getElementById('videoFeed').onerror = function() {
+            document.getElementById('cameraStatus').innerHTML = '🔴 Camera Disconnected';
+            document.getElementById('cameraStatus').classList.add('disconnected');
+        };
+
+        // Update gesture information
+        function updateGestureInfo() {
+            fetch('/get_gesture')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('currentGesture').textContent = data.current_gesture;
+                    
+                    // Update history if new gestures are available
+                    if (data.gesture_history && data.gesture_history.length > 0) {
+                        updateGestureHistory(data.gesture_history);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching gesture data:', error);
+                });
+        }
+
+        function updateGestureHistory(newHistory) {
+            const historyContainer = document.getElementById('gestureHistory');
+            
+            if (newHistory.length === 0) {
+                historyContainer.innerHTML = '<div style="text-align: center; color: #999; padding: 2rem;">No gestures detected yet</div>';
+                return;
+            }
+
+            let historyHTML = '';
+            // Show most recent gestures first
+            const recentGestures = newHistory.slice(-10).reverse();
+            
+            recentGestures.forEach((gesture, index) => {
+                historyHTML += `
+                    <div class="history-item">
+                        <strong>${gesture}</strong>
+                        <small style="float: right; color: #666;">#${recentGestures.length - index}</small>
+                    </div>
+                `;
+            });
+            
+            historyContainer.innerHTML = historyHTML;
+        }
+
+        // Update gesture info every 500ms
+        setInterval(updateGestureInfo, 500);
+
+        // Initial load
+        updateGestureInfo();
+    </script>
+</body>
+</html>
